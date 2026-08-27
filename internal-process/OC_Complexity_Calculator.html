@@ -424,8 +424,11 @@ const MERCHANT_OPTIONS = ["Authorize.net","Stripe","IPPay","Rev.io Payments","Ot
 
 function calcMerchantScore(current, moving){
   if(!current || !moving) return null;
-  if(["Authorize.net","Stripe","IPPay"].includes(current) && moving==="Rev.io Payments") return {score:1, label:"Token Migration — 1 pt"};
-  return {score:0, label:"No token migration"};
+  if(current !== "Rev.io Payments"){
+    if(moving === "Rev.io Payments") return {score:2, label:"Token Migration — 2 pts"};
+    return {score:1, label:"Merchant Change — 1 pt"};
+  }
+  return {score:0, label:"No merchant change"};
 }
 
 function getTier(n){
@@ -437,6 +440,12 @@ function getTier(n){
 }
 
 function recalc(){
+  // merchant token score (must run before the total is summed so the
+  // Merchant processor section is reflected in the overall score)
+  const merchantResult = calcMerchantScore(merchantCurrent, merchantMoving);
+  if(merchantResult !== null){ scores["merchant_token"]=merchantResult.score; answerLabels["merchant_token"]=merchantResult.label; }
+  else { delete scores["merchant_token"]; delete answerLabels["merchant_token"]; }
+
   const total = Object.values(scores).reduce((a,b)=>a+b,0);
   document.getElementById("total-score").textContent = total;
   const tier = getTier(total);
@@ -478,10 +487,7 @@ function recalc(){
     const badge = document.querySelector(`.sec-pts-badge[data-sec="${sec.id}"]`);
     if(badge){ badge.textContent = pts + " pts"; badge.classList.toggle("has-pts", pts>0); }
   });
-  // merchant token score
-  const merchantResult = calcMerchantScore(merchantCurrent, merchantMoving);
-  if(merchantResult !== null){ scores["merchant_token"]=merchantResult.score; answerLabels["merchant_token"]=merchantResult.label; }
-  else { delete scores["merchant_token"]; delete answerLabels["merchant_token"]; }
+  // merchant processor section badge/result display (score already computed above)
   const merchantBadge = document.querySelector('.sec-pts-badge[data-sec="merchant"]');
   const merchantPts = scores["merchant_token"]||0;
   sectionScores["merchant"] = merchantPts;
